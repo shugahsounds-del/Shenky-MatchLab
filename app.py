@@ -3,6 +3,7 @@ import pandas as pd
 from datetime import date, timedelta
 
 from engine import predict_from_history
+
 from api_client import (
     get_competitions,
     get_competition_matches,
@@ -20,7 +21,7 @@ st.caption("DATA DOESN'T GUESS. IT ANALYSES.")
 
 st.divider()
 
-st.subheader("AI FOOTBALL PREDICTION ENGINE")
+st.subheader("AI FOOTBALL INTELLIGENCE ENGINE")
 
 token = st.secrets.get(
     "FOOTBALL_DATA_TOKEN",
@@ -28,10 +29,7 @@ token = st.secrets.get(
 )
 
 if not token:
-    st.error(
-        "Football API token not configured. "
-        "Please configure your app secrets."
-    )
+    st.error("Football API token not configured.")
     st.stop()
 
 try:
@@ -51,7 +49,7 @@ competition_names = {
 }
 
 selected_competition = st.selectbox(
-    "Select Competition",
+    "SELECT COMPETITION",
     list(competition_names.keys())
 )
 
@@ -59,7 +57,9 @@ competition_code = competition_names[
     selected_competition
 ]
 
-st.subheader("Historical Data")
+st.divider()
+
+st.subheader("HISTORICAL DATA")
 
 today = date.today()
 
@@ -67,13 +67,13 @@ col1, col2 = st.columns(2)
 
 with col1:
     date_from = st.date_input(
-        "From",
+        "FROM",
         today - timedelta(days=365)
     )
 
 with col2:
     date_to = st.date_input(
-        "To",
+        "TO",
         today
     )
 
@@ -84,7 +84,7 @@ if date_from > date_to:
 if st.button("LOAD FOOTBALL DATA"):
 
     try:
-        with st.spinner("Collecting match statistics..."):
+        with st.spinner("Loading football intelligence..."):
 
             matches, meta = get_competition_matches(
                 token,
@@ -115,17 +115,24 @@ played = matches.dropna(
 ).copy()
 
 if played.empty:
-    st.warning("No completed matches in this dataset.")
+    st.warning("No completed matches available.")
     st.stop()
 
 st.success(
     f"{len(played)} completed matches loaded."
 )
 
-teams = sorted(set(
-    played["home_team"].dropna().tolist()
-    + played["away_team"].dropna().tolist()
-))
+st.metric(
+    "HISTORICAL MATCHES",
+    len(played)
+)
+
+teams = sorted(
+    set(
+        played["home_team"].dropna().tolist()
+        + played["away_team"].dropna().tolist()
+    )
+)
 
 st.divider()
 
@@ -140,6 +147,7 @@ with col1:
     )
 
 with col2:
+
     away_options = [
         team for team in teams
         if team != home_team
@@ -153,8 +161,9 @@ with col2:
 if st.button("ANALYSE MATCH", type="primary"):
 
     try:
+
         with st.spinner(
-            "AI is analysing historical performance..."
+            "Shenky AI is analysing match intelligence..."
         ):
 
             result = predict_from_history(
@@ -174,18 +183,18 @@ if st.button("ANALYSE MATCH", type="primary"):
         c1, c2 = st.columns(2)
 
         c1.metric(
-            "Home xG",
+            "HOME xG",
             result["home_xg"]
         )
 
         c2.metric(
-            "Away xG",
+            "AWAY xG",
             result["away_xg"]
         )
 
         st.divider()
 
-        st.subheader("MATCH OUTCOME")
+        st.subheader("MATCH PROBABILITIES")
 
         markets = {
             "Home Win": result["home_win"],
@@ -199,12 +208,19 @@ if st.button("ANALYSE MATCH", type="primary"):
             "Away 2+ Goals": result["away_2plus"]
         }
 
+        market_data = []
+
         for market, probability in markets.items():
 
             percentage = round(
                 probability * 100,
                 2
             )
+
+            market_data.append({
+                "Market": market,
+                "Probability": percentage
+            })
 
             st.write(
                 f"**{market}: {percentage}%**"
@@ -213,6 +229,28 @@ if st.button("ANALYSE MATCH", type="primary"):
             st.progress(
                 min(1.0, max(0.0, probability))
             )
+
+        st.divider()
+
+        st.subheader("🏆 TOP 3 STATISTICAL SIGNALS")
+
+        ranked = sorted(
+            market_data,
+            key=lambda x: x["Probability"],
+            reverse=True
+        )
+
+        for i, pick in enumerate(ranked[:3], 1):
+
+            st.success(
+                f"#{i} {pick['Market']} — "
+                f"{pick['Probability']}%"
+            )
+
+        st.caption(
+            "These are probability rankings, not guaranteed outcomes. "
+            "Markets from the same match may be correlated."
+        )
 
         st.divider()
 
@@ -229,25 +267,64 @@ if st.button("ANALYSE MATCH", type="primary"):
 
         st.divider()
 
-        st.subheader("TEAM FORM")
+        st.subheader("TEAM FORM ANALYSIS")
 
-        st.write("HOME TEAM - LAST 5")
-        st.json(result["home_last5"])
+        form1, form2 = st.columns(2)
 
-        st.write("AWAY TEAM - LAST 5")
-        st.json(result["away_last5"])
+        with form1:
+
+            st.markdown(f"### {home_team}")
+
+            st.write("LAST 5 MATCHES")
+
+            st.json(result["home_last5"])
+
+            st.write("LAST 10 MATCHES")
+
+            st.json(result["home_last10"])
+
+        with form2:
+
+            st.markdown(f"### {away_team}")
+
+            st.write("LAST 5 MATCHES")
+
+            st.json(result["away_last5"])
+
+            st.write("LAST 10 MATCHES")
+
+            st.json(result["away_last10"])
+
+        st.divider()
+
+        st.subheader("SHENKY MATCHLAB VERDICT")
+
+        strongest = ranked[0]
+
+        st.info(
+            f"Strongest statistical signal: "
+            f"{strongest['Market']} "
+            f"({strongest['Probability']}%)."
+        )
+
+        st.caption(
+            "SHENKY MATCHLAB V1.1 | "
+            "FOOTBALL INTELLIGENCE SYSTEM"
+        )
+
+        st.caption(
+            "Predictions are statistical estimates, "
+            "not guaranteed results."
+        )
 
     except (ValueError, KeyError) as e:
-        st.error(f"Analysis error: {e}")
+
+        st.error(
+            f"Analysis error: {e}"
+        )
 
 st.divider()
 
 st.caption(
-    "SHENKY MATCHLAB v1.0 | "
-    "FOOTBALL INTELLIGENCE SYSTEM"
-)
-
-st.caption(
-    "Predictions are statistical estimates, "
-    "not guaranteed results."
+    "SHENKY MATCHLAB | POWERED BY SHUGAH SOUNDS"
 )
